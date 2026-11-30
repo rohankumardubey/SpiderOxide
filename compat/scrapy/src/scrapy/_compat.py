@@ -122,6 +122,8 @@ from spideroxide.twisted_compat import (
     is_asyncio_reactor_installed,
     is_reactor_installed,
     maybe_deferred_to_future,
+    process_chain,
+    process_parallel,
     verify_installed_asyncio_event_loop,
     verify_installed_reactor,
 )
@@ -1134,6 +1136,8 @@ def install() -> None:
             "deferred_to_future": deferred_to_future,
             "ensure_awaitable": ensure_awaitable,
             "maybe_deferred_to_future": maybe_deferred_to_future,
+            "process_chain": process_chain,
+            "process_parallel": process_parallel,
         },
     )
     _module(

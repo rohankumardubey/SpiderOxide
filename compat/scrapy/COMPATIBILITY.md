@@ -127,6 +127,14 @@ helpers expose the supported asyncio-reactor subset. `Crawler(..., init_reactor=
 in. Without opt-in, ordinary crawls do not install or start a Twisted reactor and Deferred results
 fail explicitly. `scrapy-redis`'s unchanged item pipeline is certified with the opt-in setting.
 
+The deprecated `scrapy.utils.defer.process_chain()` and `process_parallel()` helpers are also
+supported with Twisted installed. Chains pass each result to the next callback and pause for
+returned Deferreds. Parallel callbacks receive the same input, run without waiting for one another,
+and return results in callback order; the first failure propagates its original exception rather
+than Twisted's `FirstError` wrapper. Both helpers preserve Scrapy 2.19's deprecation warnings.
+They do not automatically await coroutine results: use `deferred_from_coro()` in a callback that
+needs asyncio work.
+
 The supported reactor must share the crawler's **running asyncio event loop**; an already-installed
 different reactor, a reactor bound to another loop, and a mismatched `ASYNCIO_EVENT_LOOP` setting
 raise errors. SpiderOxide starts Twisted's threadpool for `deferToThread` and stops it, cancels
