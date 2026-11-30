@@ -3,13 +3,21 @@ from __future__ import annotations
 import asyncio
 import inspect
 import sys
-from collections.abc import Awaitable, Callable
+import warnings
+from collections.abc import Awaitable, Callable, Iterable
 from functools import wraps
-from typing import ParamSpec, TypeVar
+from typing import TYPE_CHECKING, Concatenate, ParamSpec, TypeVar
+
+from .exceptions import ScrapyDeprecationWarning
+
+if TYPE_CHECKING:
+    from twisted.internet.defer import Deferred
+    from twisted.python.failure import Failure
 
 ASYNCIO_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
 
 _T = TypeVar("_T")
+_T2 = TypeVar("_T2")
 _P = ParamSpec("_P")
 _users = 0
 _pool_owned = False
@@ -189,3 +197,50 @@ def ensure_awaitable(value: object) -> Awaitable[object]:
         return value
 
     return completed()
+
+
+def process_chain(
+    callbacks: Iterable[Callable[Concatenate[_T, _P], _T | Deferred[_T]]],
+    input: _T,
+    *a: _P.args,
+    **kw: _P.kwargs,
+) -> Deferred[_T]:
+    warnings.warn(
+        "process_chain() is deprecated.",
+        ScrapyDeprecationWarning,
+        stacklevel=2,
+    )
+    from twisted.internet.defer import Deferred
+
+    chain: Deferred[_T] = Deferred()
+    for callback in callbacks:
+        chain.addCallback(callback, *a, **kw)
+    chain.callback(input)
+    return chain
+
+
+def process_parallel(
+    callbacks: Iterable[Callable[Concatenate[_T, _P], _T2 | Deferred[_T2]]],
+    input: _T,
+    *a: _P.args,
+    **kw: _P.kwargs,
+) -> Deferred[list[_T2]]:
+    warnings.warn(
+        "process_parallel() is deprecated.",
+        ScrapyDeprecationWarning,
+        stacklevel=2,
+    )
+    from twisted.internet.defer import FirstError, gatherResults, succeed
+
+    pending: list[Deferred[_T2]] = [
+        succeed(input).addCallback(callback, *a, **kw) for callback in callbacks
+    ]
+    results = gatherResults(pending, consumeErrors=True)
+
+    def original_failure(failure: Failure) -> Failure:
+        if isinstance(failure.value, FirstError):
+            return failure.value.subFailure
+        return failure
+
+    results.addErrback(original_failure)
+    return results
